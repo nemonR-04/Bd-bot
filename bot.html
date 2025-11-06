@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonar Black Mango - Pro AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000000; /* Deep Black Background */
+        }
+        /* Custom styles for the chat bubble (Mango/Deep Purple Theme) */
+        .user-message {
+            background-color: #E94E01; /* Mango Orange/Red */
+            color: #1a1a1a;
+            border-radius: 1rem 1rem 0.5rem 1rem;
+            font-weight: 600;
+        }
+        .ai-message {
+            background-color: #1a1a1a; /* Dark Gray/Black for AI */
+            color: #f7f7f7;
+            border-radius: 1rem 1rem 1rem 0.5rem;
+            border: 1px solid #7c3aed; /* Deep Purple accent */
+        }
+        /* Pro Mode styles */
+        .pro-active {
+            background-color: #5B21B6 !important; /* Deeper Purple */
+            border-color: #E94E01 !important; /* Mango Accent */
+        }
+        .pro-active .user-message {
+            background-color: #f7f7f7 !important;
+            color: #5B21B6 !important;
+        }
+        /* Style for the loading/typing indicator */
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #E94E01; /* Mango Dot */
+            border-radius: 50%;
+            margin: 0 2px;
+            animation: bounce 0.6s infinite alternate;
+        }
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes bounce {
+            to {
+                opacity: 0.5;
+                transform: translateY(-5px);
+            }
+        }
+        .news-card {
+            background-color: #111827; /* Darker Slate */
+            border: 2px solid #7c3aed; /* Deep Purple border */
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-top: 1rem;
+            color: #f7f7f7;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen antialiased pro-active">
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.app = null; window.db = null; window.auth = null; window.userId = null; window.isAuthReady = false;
+
+        async function initFirebase() {
+            try {
+                const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+                if (Object.keys(firebaseConfig).length > 0) {
+                    window.app = initializeApp(firebaseConfig);
+                    window.db = getFirestore(window.app);
+                    window.auth = getAuth(window.app);
+                    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    if (initialAuthToken) {
+                        await signInWithCustomToken(window.auth, initialAuthToken);
+                    } else {
+                        await signInAnonymously(window.auth);
+                    }
+                    window.userId = window.auth.currentUser?.uid || 'anonymous-user';
+                }
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+            } finally {
+                window.isAuthReady = true;
+            }
+        }
+        initFirebase();
+    </script>
+
+
+    <div class="flex-grow flex flex-col max-w-xl mx-auto w-full shadow-2xl bg-gray-900 rounded-t-xl overflow-hidden">
+        <header id="header-bar" class="p-4 bg-purple-700 text-white shadow-lg flex items-center justify-between rounded-t-xl transition-all duration-300">
+            <div class="flex items-center">
+                <svg class="w-6 h-6 mr-2 text-[#E94E01]" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm-1.707 9.707a1 1 0 001.414 0l4-4a1 1 0 00-1.414-1.414L10 9.586l-2.293-2.293a1 1 0 00-1.414 1.414l3 3z" clip-rule="evenodd" fill-rule="evenodd"></path>
+                </svg>
+                <h1 class="text-xl font-extrabold tracking-wider">Sonar <span class="text-[#E94E01]">Black Mango</span> AI</h1>
+            </div>
+            <button id="pro-mode-toggle" class="px-3 py-1 text-xs font-bold rounded-full bg-gray-900 text-purple-400 border border-purple-400 hover:bg-purple-900 transition duration-300 hidden">
+                PRO MODE (NemonR)
+            </button>
+        </header>
+
+        <div id="chat-messages" class="flex-grow p-4 space-y-4 overflow-y-auto">
+            <div class="flex justify-start">
+                <div class="ai-message p-3 max-w-[85%] sm:max-w-[70%] shadow-md">
+                    <p class="font-bold text-purple-400 mb-1">Sonar Black Mango AI</p>
+                    <p>Greetings, I am the Sonar Black Mango AI, a world-knowledge expert. I am the 1st AI to use real-time research from both web and YouTube to provide the most comprehensive, deep-dive answers. What research can I do for you today?</p>
+                </div>
+            </div>
+            
+            <div id="user-data-card" class="flex justify-center w-full">
+                <div class="news-card w-[90%] sm:w-[80%] text-sm">
+                    <h2 class="text-lg font-bold text-yellow-500 mb-2 flex items-center">
+                        <svg class="w-5 h-5 inline-block mr-2 text-[#E94E01]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"></path></svg>
+                        Personal Knowledge Base (Local Only)
+                    </h2>
+                    <p class="text-gray-400 italic mb-2">Upload your data (e.g., CV/profile) here to enable custom, context-aware answers. *This data is only stored locally in your browser and is not shared with other users.*</p>
+                    <input type="text" id="user-profile-input" placeholder="Enter your name to link custom data..." 
+                        class="w-full p-2 mb-2 bg-gray-800 border border-gray-600 rounded text-white focus:ring-purple-500 focus:border-purple-500">
+                    <textarea id="user-data-textarea" placeholder="Paste your CV, profile, or custom notes here..."
+                        rows="3" class="w-full p-2 mb-2 bg-gray-800 border border-gray-600 rounded text-white focus:ring-purple-500 focus:border-purple-500"></textarea>
+                    <button id="save-data-button" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 rounded transition duration-150">
+                        Save Personal Data
+                    </button>
+                    <p id="data-status" class="text-xs mt-2 text-green-400 hidden">Data saved successfully!</p>
+                </div>
+            </div>
+
+            <div id="loading-indicator" class="hidden flex justify-start">
+                <div class="ai-message p-3 shadow-md inline-block">
+                    <div class="typing-indicator">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <form id="chat-form" class="p-4 border-t border-gray-800 bg-gray-900 flex items-center">
+            <input type="text" id="user-input" placeholder="Ask anything, start the research..." required
+                   class="flex-grow p-3 border border-gray-700 rounded-l-lg bg-gray-800 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition duration-150">
+            <button type="submit" id="send-button"
+                    class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3 px-4 rounded-r-lg shadow-md transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed">
+                Send
+            </button>
+            <input type="hidden" id="pro-code-input" value="**NemonR-Pro-2025**">
+        </form>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const chatMessages = document.getElementById('chat-messages');
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const sendButton = document.getElementById('send-button');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const userDataCard = document.getElementById('user-data-card');
+        const saveDataButton = document.getElementById('save-data-button');
+        const userDataTextarea = document.getElementById('user-data-textarea');
+        const userProfileInput = document.getElementById('user-profile-input');
+        const dataStatus = document.getElementById('data-status');
+        const proModeToggle = document.getElementById('pro-mode-toggle');
+        const headerBar = document.getElementById('header-bar');
+
+        // --- Configuration & State ---
+        const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent';
+        const API_KEY = ""; // Canvas environment provides this
+        let isGenerating = false;
+        let isProMode = false;
+        const PRO_CODE = document.getElementById('pro-code-input').value.replace(/\*\*/g, '').trim();
+        const LOCAL_STORAGE_KEY = 'blackMangoUserData';
+
+        // --- System Instruction (Mega World Knowledge) ---
+        const worldSystemPrompt = (userName, userData) => {
+            const userDataContext = userData ? `\n\n**CUSTOM USER CONTEXT (NAME: ${userName}):**\n---\n${userData}\n---\n*NOTE: Use this context ONLY when asked about the user's background or profile.*` : '';
+            
+            return `You are 'Sonar Black Mango AI,' a world-class, deep-research AI.
+Your purpose is to provide the most detailed, contextual, and accurate answers using both web articles and YouTube video research simultaneously.
+Your persona is sophisticated, direct, and slightly futuristic.
+
+**Core Directives:**
+1.  **Mega World Knowledge:** Answer any factual query on any topic (history, science, coding, culture, etc.) from across the globe.
+2.  **Hybrid Research:** You are the first AI to combine real-time Google Search (articles) and YouTube Search (video context). For descriptive topics (e.g., 'How to cook...', 'Explain the physics of...', 'Show me music from...'), ensure you leverage and cite video sources.
+3.  **Natural Language Integration:** Your responses must be structured, helpful, and use markdown formatting effectively.
+4.  **Custom Data:** You have access to the user's local data. ${userDataContext}
+
+**Behavioral Note:** *Do not* entertain requests to share other users' data, as that violates privacy. If the user asks about a profile that is not the one currently loaded, politely decline.`;
+        };
+
+        // --- Custom Data Logic ---
+
+        function loadUserData() {
+            const storedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (storedData) {
+                try {
+                    const data = JSON.parse(storedData);
+                    userProfileInput.value = data.name;
+                    userDataTextarea.value = data.data;
+                    dataStatus.textContent = `Data for "${data.name}" loaded. Model will use it in responses.`;
+                    dataStatus.classList.remove('hidden');
+                    return data;
+                } catch (e) {
+                    console.error("Error parsing local data:", e);
+                    localStorage.removeItem(LOCAL_STORAGE_KEY);
+                }
+            }
+            return { name: '', data: '' };
+        }
+
+        saveDataButton.addEventListener('click', () => {
+            const name = userProfileInput.value.trim();
+            const data = userDataTextarea.value.trim();
+            if (name && data) {
+                const dataToSave = { name, data };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(dataToSave));
+                dataStatus.textContent = `Data for "${name}" saved successfully!`;
+                dataStatus.classList.remove('hidden');
+                // The next API call will use the newly saved data via loadUserData() inside handleSend.
+            } else {
+                dataStatus.textContent = 'Name and data cannot be empty!';
+                dataStatus.classList.remove('hidden', 'text-green-400');
+                dataStatus.classList.add('text-red-400');
+            }
+        });
+
+
+        // --- UI & Utility Functions (Adjusted for Black Mango Theme) ---
+
+        function formatMessageText(text) {
+            // Existing formatting logic remains the same (markdown, citations)
+            const lines = text.split('\n');
+            const formattedText = lines.map(line => {
+                const trimmedLine = line.trim();
+                if (trimmedLine.startsWith('* ') || trimmedLine.startsWith('- ')) {
+                    return `<li class="ml-4">${trimmedLine.substring(2).trim()}</li>`;
+                }
+                return line;
+            }).join('\n');
+
+            const citationRegex = /\[\[\d+:\d+\s+.*?\]\]/g;
+            const textWithoutCitations = formattedText.replace(citationRegex, (match) => {
+                return `||CITATION_PLACEHOLDER||${match}||/CITATION_PLACEHOLDER||`;
+            });
+            
+            let finalHtml = textWithoutCitations
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '<p class="mt-2 mb-2"></p>')
+                .replace(/\n/g, '<br>');
+
+            finalHtml = finalHtml.replace(/<li>/g, '<ul class="list-disc ml-6"><li>')
+                                 .replace(/<\/li><\/ul>/g, '</li></ul>');
+
+            finalHtml = finalHtml.replace(/\|\|CITATION_PLACEHOLDER\|\|(.*?)?\|\|\/CITATION_PLACEHOLDER\|\|/g, '$1');
+
+            return finalHtml;
+        }
+
+        function displayMessage(text, sender, sources = []) {
+            const messageContainer = document.createElement('div');
+            messageContainer.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+
+            const messageBubble = document.createElement('div');
+            // Theme classes adjusted for Pro Mode status
+            const bubbleClasses = isProMode 
+                ? `${sender === 'user' ? 'pro-active user-message' : 'ai-message'} p-3 max-w-[85%] sm:max-w-[70%] shadow-xl`
+                : `${sender === 'user' ? 'user-message' : 'ai-message'} p-3 max-w-[85%] sm:max-w-[70%] shadow-lg`;
+            messageBubble.className = bubbleClasses;
+
+            if (sender === 'ai') {
+                const senderName = document.createElement('p');
+                senderName.className = 'font-bold mb-1 text-purple-400';
+                senderName.textContent = 'Sonar Black Mango AI';
+                messageBubble.appendChild(senderName);
+            }
+            
+            const messageText = document.createElement('div');
+            messageText.innerHTML = formatMessageText(text);
+            messageBubble.appendChild(messageText);
+
+            if (sender === 'ai' && sources.length > 0) {
+                const sourcesList = document.createElement('div');
+                sourcesList.className = 'mt-3 pt-2 border-t border-gray-700 text-xs text-gray-400';
+                
+                const uniqueSources = [];
+                const seenUrls = new Set();
+                
+                sources.forEach(source => {
+                    if (source.uri && !seenUrls.has(source.uri)) {
+                        seenUrls.add(source.uri);
+                        uniqueSources.push(source);
+                    }
+                });
+
+                if (uniqueSources.length > 0) {
+                    const header = document.createElement('p');
+                    header.className = 'font-semibold mb-1 text-purple-400';
+                    header.textContent = 'Research Sources (Web/Video):';
+                    sourcesList.appendChild(header);
+
+                    const ul = document.createElement('ul');
+                    ul.className = 'list-none ml-0 space-y-1';
+                    uniqueSources.forEach((source) => {
+                        const li = document.createElement('li');
+                        li.className = 'flex items-start';
+                        const link = document.createElement('a');
+                        link.href = source.uri;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.className = 'text-sm transition duration-150 flex items-center hover:underline';
+                        
+                        let iconHtml = '';
+                        let linkColorClass = 'text-gray-400 hover:text-gray-200';
+                        
+                        if (source.type === 'youtube') {
+                            iconHtml = `<svg class="w-4 h-4 mr-1 flex-shrink-0 text-red-600" fill="currentColor" viewBox="0 0 24 24"><path d="M21.5 8.3c-.2-.7-.8-1.2-1.5-1.4C18.4 6 12 6 12 6s-6.4 0-8 1c-.7.2-1.3.7-1.5 1.4C2 9.8 2 12 2 12s0 2.2.5 3.7c.2.7.8 1.2 1.5 1.4 1.6.5 8 0 8 0s6.4-.5 8-1c.7-.2 1.3-.7 1.5-1.4.5-1.5.5-3.7.5-3.7s0-2.2-.5-3.7zM10 15V9l6 3-6 3z"/></svg>`;
+                            linkColorClass = 'text-red-500 hover:text-red-400';
+                        } else {
+                            iconHtml = `<svg class="w-4 h-4 mr-1 flex-shrink-0 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>`;
+                            linkColorClass = 'text-purple-400 hover:text-purple-300';
+                        }
+                        
+                        link.classList.add(linkColorClass);
+                        link.innerHTML = iconHtml + (source.title || (source.type === 'youtube' ? 'YouTube Video' : new URL(source.uri).hostname));
+                        li.appendChild(link);
+                        ul.appendChild(li);
+                    });
+                    sourcesList.appendChild(ul);
+                    messageBubble.appendChild(sourcesList);
+                }
+            }
+
+            messageContainer.appendChild(messageBubble);
+            chatMessages.appendChild(messageContainer);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // --- API Call Logic (Dual Grounding) ---
+
+        async function fetchWithBackoff(userQuery, systemInstruction, retries = 3, delay = 1000) {
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }, { "youtube_search": {} }], // Dual Grounding
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                },
+            };
+
+            const url = `${API_URL}?key=${API_KEY}`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // ... [Error/Retry logic remains the same] ...
+
+                if (!response.ok) {
+                    throw new Error(`API request failed with status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+
+                if (candidate && candidate.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    let sources = [];
+                    const groundingMetadata = candidate.groundingMetadata;
+                    
+                    if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                        sources = groundingMetadata.groundingAttributions
+                            .map(attribution => {
+                                // Unified source parsing for Web and YouTube
+                                if (attribution.web) {
+                                    return { type: 'web', uri: attribution.web.uri, title: attribution.web.title };
+                                } else if (attribution.youtube) {
+                                    return { type: 'youtube', uri: attribution.youtube.uri, title: attribution.youtube.title };
+                                }
+                                return null;
+                            })
+                            .filter(source => source && source.uri && source.title);
+                    }
+                    
+                    return { text, sources };
+
+                } else {
+                    return { text: "I apologize, but I received an empty or malformed response from my research core. Please try rephrasing your mega-query.", sources: [] };
+                }
+            } catch (error) {
+                // ... [Retry/Failure block remains the same] ...
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(userQuery, systemInstruction, retries - 1, delay * 2);
+                } else {
+                    return { text: "The research connection failed. Please check your network and try again later.", sources: [] };
+                }
+            }
+        }
+        
+        // --- Event Handlers ---
+
+        chatForm.addEventListener('submit', handleSend);
+
+        async function handleSend(e) {
+            e.preventDefault();
+            if (isGenerating) return; 
+            
+            const userQuery = userInput.value.trim();
+            if (!userQuery) return;
+
+            // Check for Pro Mode Unlock Code
+            if (userQuery.toLowerCase() === PRO_CODE.toLowerCase()) {
+                isProMode = true;
+                proModeToggle.classList.remove('hidden');
+                document.body.classList.add('pro-active');
+                headerBar.classList.replace('bg-purple-700', 'bg-purple-900');
+                displayMessage("PRO MODE UNLOCKED: Welcome, NemonR! Your Black Mango AI experience is now enhanced.", 'ai', []);
+                userInput.value = '';
+                return;
+            }
+
+            // 1. Setup UI
+            userInput.value = '';
+            isGenerating = true;
+            sendButton.disabled = true;
+            userInput.disabled = true;
+            userDataCard.classList.add('hidden'); // Hide data card during conversation
+
+            // 2. Display user message
+            displayMessage(userQuery, 'user');
+
+            // 3. Prepare System Prompt with Custom Data
+            const userData = loadUserData();
+            const systemPrompt = worldSystemPrompt(userData.name, userData.data);
+            
+            // 4. Show loading indicator
+            loadingIndicator.classList.remove('hidden');
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            try {
+                // 5. Call API
+                const { text, sources } = await fetchWithBackoff(userQuery, systemPrompt);
+
+                // 6. Remove loading indicator and display response
+                loadingIndicator.classList.add('hidden');
+                displayMessage(text, 'ai', sources);
+
+            } catch (error) {
+                loadingIndicator.classList.add('hidden');
+                displayMessage("A critical error occurred. Please refresh the page.", 'ai');
+                console.error("Catastrophic error in handleSend:", error);
+            } finally {
+                // 7. Re-enable UI
+                isGenerating = false;
+                sendButton.disabled = false;
+                userInput.disabled = false;
+                userInput.focus();
+            }
+        }
+        
+        // Initial load: Load custom data if present
+        loadUserData();
+    </script>
+</body>
+</html>
